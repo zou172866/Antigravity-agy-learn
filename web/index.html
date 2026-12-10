@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-theme-pref="auto" data-palette="macaron" data-mode="standalone">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Agy Learn · 可视化带学私教</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Cpath d='M8.5 22.5 14.5 9h3l6 13.5h-3.1l-1.3-3.2h-6.2l-1.3 3.2H8.5zm5.4-5.7h4.2L16 11.7l-2.1 5.1z' fill='%23ffffff'/%3E%3C/svg%3E">
+  <script src="/preload.js"></script>
+  <script>
+  (function () {
+    'use strict';
+    var root = document.documentElement;
+    var isSidecar = Boolean(window.sidecar && typeof window.sidecar.fetch === 'function');
+    root.setAttribute('data-mode', isSidecar ? 'sidecar' : 'standalone');
+
+    var palette = 'macaron';
+    try {
+      var savedPalette = String(localStorage.getItem('agy-learn-palette') || '').toLowerCase();
+      if (savedPalette === 'macaron' || savedPalette === 'sakura' || savedPalette === 'classic') palette = savedPalette;
+    } catch (e) {}
+    root.setAttribute('data-palette', palette);
+
+    function parseLum(raw) {
+      var s = String(raw || '').trim().toLowerCase();
+      if (!s || s === 'transparent') return null;
+      var r, g, b;
+      if (s[0] === '#') {
+        var h = s.slice(1);
+        if (h.length === 3 || h.length === 4) {
+          r = parseInt(h[0] + h[0], 16);
+          g = parseInt(h[1] + h[1], 16);
+          b = parseInt(h[2] + h[2], 16);
+        } else if (h.length === 6 || h.length === 8) {
+          r = parseInt(h.slice(0, 2), 16);
+          g = parseInt(h.slice(2, 4), 16);
+          b = parseInt(h.slice(4, 6), 16);
+        } else {
+          return null;
+        }
+      } else {
+        var m = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
+        if (!m) return null;
+        r = Number(m[1]);
+        g = Number(m[2]);
+        b = Number(m[3]);
+      }
+      if (!isFinite(r) || !isFinite(g) || !isFinite(b)) return null;
+      return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    }
+
+    function readHostBg() {
+      var cs = null;
+      try { cs = window.getComputedStyle(root); } catch (e) {}
+      var vars = ['--background', '--vscode-sideBar-background', '--vscode-editor-background'];
+      for (var i = 0; i < vars.length; i++) {
+        var inlineVal = root.style ? root.style.getPropertyValue(vars[i]) : '';
+        if (inlineVal && inlineVal.trim()) return inlineVal.trim();
+        if (cs) {
+          var compVal = cs.getPropertyValue(vars[i]);
+          if (compVal && compVal.trim()) return compVal.trim();
+        }
+      }
+      return '';
+    }
+
+    if (isSidecar) {
+      var lum = parseLum(readHostBg());
+      root.setAttribute('data-theme', lum !== null && lum < 0.44 ? 'dark' : 'light');
+      root.setAttribute('data-theme-pref', 'host');
+    } else {
+      var saved = 'auto';
+      try {
+        var v = String(localStorage.getItem('agy-learn-theme') || '').toLowerCase();
+        if (v === 'light' || v === 'dark' || v === 'auto') saved = v;
+      } catch (e) {}
+      root.setAttribute('data-theme-pref', saved);
+      var dark = saved === 'dark' || (saved === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    }
+  })();
+  </script>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- Global Topbar -->
+    <header class="topbar" id="topbar">
+      <div class="topbar-left">
+        <button type="button" class="icon-btn home-btn" id="btn-home" title="回到首页" aria-label="回到首页">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+            <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <button type="button" class="btn sm ghost" id="btn-back" hidden title="返回上一页">← 返回</button>
+        <button type="button" class="icon-btn outline-toggle" id="btn-outline-drawer" hidden title="展开页目录" aria-label="展开页目录">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M4 7h16M4 12h12M4 17h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <div class="brand-crumbs" id="brand-crumbs">
+          <button type="button" class="brand-title" id="btn-brand-root">Agy Learn</button>
+          <span class="workspace-pill" id="workspace-pill" hidden title="当前 Antigravity 工作区"></span>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button type="button" class="btn sm" id="btn-retells" hidden title="本话题全部复述页">复述</button>
+        <button type="button" class="btn sm" id="btn-map" hidden title="查看页面树与问题地图">地图</button>
+        <button type="button" class="btn sm" id="btn-archive-drawer" hidden title="查看学习存档进度">存档进度</button>
+
+        <label class="model-wrap" title="切换 AI 教学模型">
+          <span class="sr-only">选择模型</span>
+          <select id="model-select" class="model-select" aria-label="选择模型">
+            <option value="gemini-4-carbon-low">Gemini 4 Carbon (Low · 极速推荐)</option>
+          </select>
+        </label>
+
+        <button type="button" class="icon-btn palette-btn" id="btn-palette" title="当前：马卡龙配色（点此切换至樱花粉雪）" aria-label="当前：马卡龙配色（点此切换至樱花粉雪）" aria-pressed="true">
+          <svg id="palette-ico-macaron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <circle cx="8.5" cy="9" r="5" fill="#FFC900" stroke="#141414" stroke-width="1.8"/>
+            <circle cx="15.5" cy="9" r="5" fill="#FF90E8" stroke="#141414" stroke-width="1.8"/>
+            <circle cx="12" cy="15.2" r="5" fill="#98F5FF" stroke="#141414" stroke-width="1.8"/>
+          </svg>
+          <svg id="palette-ico-sakura" viewBox="0 0 24 24" width="16" height="16" hidden aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="#FFE5EC" stroke="#FF8FAB" stroke-width="2"/>
+            <circle cx="9.2" cy="9.5" r="2.2" fill="#FF8FAB"/>
+            <circle cx="15" cy="9.8" r="1.9" fill="#FFC2D1"/>
+            <circle cx="12.2" cy="15" r="2" fill="#733146"/>
+          </svg>
+          <svg id="palette-ico-classic" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <path d="M12 3.5a8.5 8.5 0 1 0 0 17h1.4a2.3 2.3 0 0 0 2.1-3.2 2 2 0 0 1 1.8-2.8h1a3.2 3.2 0 0 0 3.2-3.2C21.5 7 17.2 3.5 12 3.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            <circle cx="8.2" cy="10.2" r="1.15" fill="currentColor"/>
+            <circle cx="11.6" cy="7.8" r="1.15" fill="currentColor"/>
+            <circle cx="15.5" cy="9.4" r="1.15" fill="currentColor"/>
+            <circle cx="8.8" cy="14.4" r="1.15" fill="currentColor"/>
+          </svg>
+        </button>
+
+        <button type="button" class="icon-btn theme-btn" id="btn-theme" title="切换明暗主题" aria-label="切换明暗主题">
+          <svg id="theme-ico-auto" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+            <circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>
+          </svg>
+          <svg id="theme-ico-light" viewBox="0 0 24 24" width="16" height="16" hidden aria-hidden="true">
+            <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <svg id="theme-ico-dark" viewBox="0 0 24 24" width="16" height="16" hidden aria-hidden="true">
+            <path d="M20.5 13.2A8.5 8.5 0 1 1 10.8 3.5a6.8 6.8 0 0 0 9.7 9.7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button type="button" class="btn sm accent popout-btn" id="btn-open-browser" hidden title="在系统浏览器全屏打开">
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+            <path d="M14 4h6v6M20 4 10 14M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>大屏网页打开</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- View 1: Home Dashboard -->
+    <main class="home-shell" id="home-view">
+      <div class="home-inner">
+        <section class="hero-card">
+          <div class="hero-head">
+            <h1 class="hero-title">今天想学什么？</h1>
+            <p class="hero-sub" id="hero-sub">一问一答，边讲边画，把真实项目里的技术拆成脑子里跑得起来的模型。</p>
+          </div>
+
+          <form class="ask-box hero-ask" id="home-ask-form">
+            <label class="sr-only" for="home-ask-input">今天想学什么</label>
+            <textarea id="home-ask-input" rows="2" placeholder="输入一个问题、一段看不懂的代码概念，或直接点下面的待学卡片…" autofocus></textarea>
+            <div class="ask-box-foot">
+              <div class="ask-options">
+                <label class="safe-toggle" title="关闭时 AI 仅读取学习档案与当前项目目录；开启后允许按需读取本机任意路径源码">
+                  <input type="checkbox" id="toggle-read-anywhere">
+                  <span>允许跨目录读码</span>
+                </label>
+                <span class="conn-badge" id="conn-badge" data-state="connecting">连接中…</span>
+              </div>
+              <button type="submit" class="send-btn" id="home-ask-submit" title="开始学习（Enter / Ctrl+Enter）" aria-label="开始学习">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+          </form>
+
+          <div class="starter-row" id="home-starters" hidden></div>
+          <p class="inline-status" id="home-status" hidden></p>
+        </section>
+
+        <!-- Learning Archive Cockpit (skills, checkpoints, review pool, whitelist, 48 change cards) -->
+        <section id="archive-cockpit" class="cockpit-section"></section>
+
+        <!-- Recent Topics -->
+        <section id="topics-section" class="home-block" hidden>
+          <div class="section-head">
+            <h2>最近学习项目</h2>
+            <span class="section-meta num" id="topics-count"></span>
+          </div>
+          <div class="topic-grid" id="topics-list"></div>
+        </section>
+
+        <!-- Mind Models Gallery -->
+        <section id="models-section" class="home-block" hidden>
+          <div class="section-head">
+            <h2>思维模型图库</h2>
+            <span class="section-meta num" id="models-count"></span>
+          </div>
+          <div class="models-grid" id="models-list"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- View 2: Study & Retell Workspace -->
+    <section class="study-shell" id="study-view" hidden aria-label="学习工作区">
+      <div class="study-scroll" id="stream-scroll">
+        <div class="study-grid" id="stream"></div>
+      </div>
+
+      <!-- Bottom Composer -->
+      <form class="composer" id="ask-form">
+        <div class="composer-grid">
+          <div class="composer-inner">
+            <div class="ask-box study-ask">
+              <label class="sr-only" for="ask-input">输入你的问题或复述内容</label>
+              <textarea id="ask-input" rows="1" placeholder="想到什么就问…（Enter 发送，Shift+Enter 换行）"></textarea>
+              <button type="button" class="send-btn stop" id="btn-stop" hidden title="停止回答" aria-label="停止回答">
+                <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
+                  <rect x="5" y="5" width="14" height="14" rx="2.5" fill="currentColor"/>
+                </svg>
+              </button>
+              <button type="submit" class="send-btn" id="btn-send" title="发送（Enter / Ctrl+Enter）" aria-label="发送">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                  <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+            </div>
+            <div class="composer-meta">
+              <span class="hint" id="ask-status" hidden></span>
+              <span class="usage-meta num" id="usage-meta" hidden></span>
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <!-- Topic Map Overlay -->
+      <div class="overlay-view" id="mapview" hidden>
+        <div class="overlay-head">
+          <div>
+            <b>话题地图</b>
+            <span class="hint">按页展开问题脉络，点任意问题直接跳转</span>
+          </div>
+          <button type="button" class="btn sm" id="map-close">关闭</button>
+        </div>
+        <div class="map-scroll" id="map-scroll"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Narrow Screen Outline Drawer -->
+  <div class="drawer-backdrop" id="outline-drawer" hidden>
+    <aside class="drawer-panel left" role="dialog" aria-modal="true" aria-label="页目录">
+      <div class="drawer-head">
+        <b>页目录</b>
+        <button type="button" class="btn sm ghost" id="outline-drawer-close">关闭</button>
+      </div>
+      <div class="drawer-body" id="outline-drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- Archive Quick Drawer (from Study Page) -->
+  <div class="drawer-backdrop" id="archive-drawer" hidden>
+    <aside class="drawer-panel right" role="dialog" aria-modal="true" aria-label="学习存档进度">
+      <div class="drawer-head">
+        <b>学习存档速览</b>
+        <button type="button" class="btn sm ghost" id="archive-drawer-close">关闭</button>
+      </div>
+      <div class="drawer-body" id="archive-drawer-body"></div>
+    </aside>
+  </div>
+
+  <!-- Floating Selection Toolbar -->
+  <div class="selbar" id="selbar" role="toolbar" aria-label="选中文字操作" hidden></div>
+
+  <!-- 18-Color Page Picker Popover -->
+  <div class="cpop" id="cpop" role="menu" aria-label="选择页签颜色" hidden></div>
+
+  <!-- Lightbox / Detail Modal -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <b id="modal-title"></b>
+        <div class="modal-head-actions">
+          <button type="button" class="btn sm" id="modal-jump" hidden>跳回出处</button>
+          <button type="button" class="btn sm ghost" id="modal-close">关闭</button>
+        </div>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/_vendor/marked.min.js"></script>
+  <script src="/_vendor/purify.min.js"></script>
+  <script src="/svg-engine.js"></script>
+  <script src="/retell.js"></script>
+  <script src="/archive-view.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

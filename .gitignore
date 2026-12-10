@@ -1,0 +1,12 @@
+node_modules/
+_deleted/
+_backup/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak
+*.log
+*.swp
+.vscode/
+.idea/

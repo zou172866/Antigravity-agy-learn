@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "agy-learn",
+  "displayName": "agy-learn (独立可视化带学私教)",
+  "version": "1.0.0",
+  "description": "独立可视化带学网页与 Antigravity 辅助边栏双栖插件：边讲边画、单图分步翻页、划词追问、复述双图纠偏、思维模型图库，并与全局 learn 学习存档（learner-memory.md 与 changes/*.md）双向同步，复用本机 agy 零额外 API 费用。",
+  "keywords": [
+    "antigravity",
+    "learning",
+    "tutor",
+    "visualization",
+    "svg",
+    "sidecar"
+  ],
+  "suggestedPrompts": [
+    "打开 agy-learn 独立可视化学习网页",
+    "在 agy-learn 里继续上次的闯关进度并抽查待复习卡片",
+    "用 agy-learn 边讲边画拆解今天待学清单里的第一张改动卡片"
+  ]
+}

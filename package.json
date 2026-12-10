@@ -1,0 +1,18 @@
+{
+  "name": "agy-learn",
+  "version": "1.0.0",
+  "description": "Standalone visual AI tutor web app and Antigravity dual-mode plugin synced with global learn archives",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node src/daemon.mjs",
+    "stop": "node src/daemon.mjs stop",
+    "run": "node src/daemon.mjs run",
+    "install:local": "node scripts/install-local.mjs",
+    "test": "node --test test/*.test.mjs",
+    "check": "node test/compliance-check.mjs"
+  }
+}
